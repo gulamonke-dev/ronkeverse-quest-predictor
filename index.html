@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ronke Quest S4 — Adopt a Monke Predictor</title>
+<style>
+:root{color-scheme:dark;--bg:#10141c;--panel:#1a2230;--line:#344154;--muted:#aab6c7;--gold:#e8bd59;--green:#8fd6a5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f6fa;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:850px;margin:36px auto;padding:0 18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0}
+h1{font-size:clamp(24px,4vw,34px);margin:0 0 5px}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted)}label{display:block;font-weight:650;margin:16px 0 7px}
+input{width:100%;padding:13px 14px;border-radius:9px;border:1px solid var(--line);background:#0e131b;color:white;font:inherit}
+button{background:var(--gold);color:#171717;border:0;border-radius:9px;padding:12px 17px;font-weight:750;font:inherit;cursor:pointer}
+button.secondary{background:#303b4c;color:#fff}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#111925;border:1px solid var(--line);border-radius:10px;padding:13px}.stat strong{display:block;font-size:25px;color:var(--gold)}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--gold);font-size:13px}
+.tag{display:inline-block;border:1px solid #45604e;color:var(--green);border-radius:30px;padding:2px 9px;font-size:12px}
+#error{color:#ff9b9b;white-space:pre-wrap}.note{font-size:13px;color:var(--muted)}
+@media(max-width:560px){main{margin:20px auto}.card{padding:16px}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:span 2}}
+
+
+
+tbody tr.adopt-row td{color:#ffd45a !important;font-weight:800 !important;}
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <div class="tag">STANDALONE · NO RONKEVERSE TAB REQUIRED</div>
+    <h1>🐵 Season 4 Quest Date Predictor</h1>
+    <div class="muted">Enter a wallet address to find every date when Spread the word is assigned and Diamond hands is not.</div>
+    <label for="wallet">Ronin / EVM wallet address</label>
+    <input id="wallet" spellcheck="false" autocomplete="off" placeholder="0x… (40 hexadecimal characters)">
+    <div class="actions">
+      <button id="calculate">Predict dates</button>
+      <button id="download" class="secondary" disabled>Export CSV</button>
+    </div>
+    <p id="status" class="note">Uses the captured Season 4 quest pool and deterministic selection algorithm to find Spread the word dates where Diamond hands is absent.</p>
+    <p id="error"></p>
+  </div>
+  <section id="output" hidden>
+    <div class="card">
+      <h2>Prediction summary</h2>
+      <div class="stats">
+        <div class="stat"><strong id="count">0</strong><span>Spread the word, no Diamond hands</span></div>
+        <div class="stat"><strong id="both">0</strong><span>Total season days shown</span></div>
+        <div class="stat"><strong id="next">—</strong><span>Next predicted date</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Spread the word dates — Diamond hands absent</h2>
+      <div class="muted" id="walletLabel" style="overflow-wrap:anywhere"></div>
+      <table><thead><tr><th>Season day</th><th>Date (UTC)</th><th>Adopt a Monke</th><th>Spread the word</th><th>Diamond hands</th></tr></thead><tbody id="rows"></tbody></table>
+    </div>
+  </section>
+  <div class="card">
+    <h2>Important accuracy note</h2>
+    <p class="note">This is a standalone reconstruction, not an official Ronkeverse tool. It uses the 25-quest pool captured from the live board during this conversation and the site's bundled selection logic. The site can change its pool, weights, rotation settings, or season rules; historical and future results may differ if those inputs change. The calculator does not contact Ronkeverse or fetch live updates.</p>
+    <p class="note">Season 4 window used: Day 20797 through Day 20826 (UTC day numbers). Results are conditional on the captured pool/configuration.</p>
+  </div>
+</main>
+<script>
+"use strict";
+const SEASON_START=20797, SEASON_END=20826;
+const CFG={gate:20741,quota:6,clampRota:true,discount:true,rotaPreGate:true,id:"now"};
+const PROFILES=[{cheap:2,paid:2},{cheap:3,paid:1}];
+const POOL=[
+{id:"social.shout",game:"social",tier:"core",group:"social",cost:"free",target:1,points:50,weight:.25},
+{id:"hold.line",game:"ronkeverse",tier:"core",group:"hold",cost:"free",target:1,points:50},
+{id:"vote.cast",game:"vote",tier:"core",group:"vote",cost:"free",target:1,points:75},
+{id:"aor.pinball",game:"age-of-ronke",tier:"core",group:"aor-pinball",cost:"tokens",target:1,points:75},
+{id:"flip.one",game:"casino",tier:"core",group:"flips",cost:"tokens",target:1,points:100},
+{id:"mines.one",game:"casino",tier:"core",group:"mines-rounds",cost:"tokens",target:1,points:100},
+{id:"aor.blocks",game:"age-of-ronke",tier:"core",group:"aor-blocks",cost:"tokens",target:1,points:100},
+{id:"mines.cashout",game:"casino",tier:"core",group:"cash-out",cost:"tokens",target:1,points:150},
+{id:"flip.win",game:"casino",tier:"core",group:"flip-wins",cost:"tokens",target:1,points:150},
+{id:"flip.three",game:"casino",tier:"core",group:"flips",cost:"tokens",target:3,points:175},
+{id:"mines.three",game:"casino",tier:"core",group:"mines-rounds",cost:"tokens",target:3,points:175},
+{id:"mines.tables",game:"casino",tier:"core",group:"tables",cost:"tokens",target:2,points:175},
+{id:"aor.highstakes",game:"age-of-ronke",tier:"core",group:"aor-blocks",cost:"tokens",target:1,points:125},
+{id:"token.ronke",game:"ronkeverse",tier:"bonus",group:"tokens",cost:"ron",target:100,points:600,weight:.5},
+{id:"mines.stake",game:"casino",tier:"bonus",group:"stake",cost:"ron",target:50,points:450,weight:.25},
+{id:"token.ronkestr",game:"ronkeverse",tier:"bonus",group:"tokens",cost:"ron",target:100,points:650,weight:5},
+{id:"gacha.spin",game:"gacha",tier:"bonus",group:"spin",cost:"ron",target:80,points:500},
+{id:"barracks.take",game:"age-of-ronke",tier:"bonus",group:"barracks",cost:"ron",target:1,points:400,weight:.25},
+{id:"vote.found",game:"vote",tier:"core",group:"citizen",cost:"ron",target:1,points:225},
+{id:"monke.adopt",game:"ronkeverse",tier:"bonus",group:"monke",cost:"big",target:320,points:1050,weight:3},
+{id:"token.ronka",game:"ronkeverse",tier:"bonus",group:"tokens",cost:"ron",target:50,points:450,weight:.25},
+{id:"race.one",game:"horske",tier:"core",group:"races",cost:"tokens",target:1,points:100},
+{id:"race.three",game:"horske",tier:"core",group:"races",cost:"tokens",target:3,points:175},
+{id:"race.win",game:"horske",tier:"core",group:"races",cost:"tokens",target:1,points:150},
+{id:"race.stables",game:"horske",tier:"core",group:"races",cost:"tokens",target:2,points:175}
+];
+const hash=s=>{let h=0x811c9dc5;s=s.toLowerCase();for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x1000193)}return h>>>0};
+function rng(seed){let t=seed>>>0;const next=()=>{let e=Math.imul((t=t+0x6d2b79f5>>>0)^t>>>15,1|t);e=(e+Math.imul(e^e>>>7,61|e))^e;return ((e^e>>>14)>>>0)/0x100000000};for(let i=0;i<12;i++)next();return next}
+const weight=q=>Math.min(5,Math.max(.1,Number(q.weight??1)||1));
+function weightedPick(items,count,random,groups){let a=items.filter(q=>!groups.has(q.group)),out=[];while(out.length<count&&a.length){const ws=a.map(weight);let x=random()*ws.reduce((s,w)=>s+w,0),idx=a.length-1;for(let i=0;i<a.length;i++){x-=ws[i];if(x<0){idx=i;break}}const [q]=a.splice(idx,1);groups.add(q.group);out.push(q);for(let i=a.length-1;i>=0;i--)if(groups.has(a[i].group))a.splice(i,1)}return out}
+const tier=q=>q.tier==="bonus"?"paid":q.cost==="free"?"free":"cheap";
+const eligible=(q,day)=>!q.retired&&(q.game!=="vote"&&q.game!=="vote"); // vote dates are disabled in the recovered source
+const isBig=q=>q.cost==="big";
+const sum=arr=>arr.reduce((s,q)=>s+q.points,0);
+const clamp=x=>Math.max(-150,Math.min(150,x));
+function seasonRange(day){return {fromDay:SEASON_START,length:SEASON_END-SEASON_START+1};}
+function rotationSet(wallet,pool,cfg){
+ const {fromDay,length}=seasonRange(SEASON_START),last=fromDay+length-1;
+ const seed=(Math.imul(0x9e3779b1,fromDay)^hash(wallet)^0x9e3779b9)>>>0;
+ const random=rng(seed);
+ const start=cfg.clampRota?Math.max(fromDay,cfg.gate):fromDay;
+ const candidates=Array.from({length:Math.max(0,last-start+1)},(_,i)=>start+i);
+ const count=Math.min(Math.max(0,cfg.quota),candidates.length);
+ for(let i=0;i<count;i++){const j=i+Math.floor(random()*(candidates.length-i));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}
+ return new Set(candidates.slice(0,count));
+}
+function targetBand(pool,day,rota){
+ if(!rota)return 1300;
+ const a=pool.filter(q=>eligible(q,day)),big=a.filter(isBig),paid=a.filter(q=>tier(q)==="paid"&&!isBig(q));
+ if(!big.length||!paid.length)return 1300;
+ return 1300+big.reduce((s,q)=>s+q.points,0)/big.length-paid.reduce((s,q)=>s+q.points,0)/paid.length;
+}
+function selectDay(day,wallet,pool,target,rota,cfg){
+ const eligiblePool=pool.filter(q=>eligible(q,day));
+ const onRota=day>=cfg.gate&&!!wallet&&rota;
+ const candidates=day>=cfg.gate?eligiblePool.filter(q=>!isBig(q)||onRota):eligiblePool;
+ const free=candidates.filter(q=>tier(q)==="free");
+ const cheap=candidates.filter(q=>tier(q)==="cheap");
+ const paid=candidates.filter(q=>tier(q)==="paid");
+ const random=rng((Math.imul(0x9e3779b1,day)^(wallet?hash(wallet):0))>>>0);
+ const post20698=day>=20698,profiles=post20698?PROFILES:PROFILES.slice(0,1);
+ const tolerance=post20698?150:75,balancing=day>=20705,big=candidates.filter(isBig);
+ const make=()=>{
+   const profile=onRota&&big.length?PROFILES[0]:(profiles.length>1?profiles[Math.floor(random()*profiles.length)]:profiles[0]);
+   let paidCandidates=paid;
+   if(balancing&&free.length&&cheap.length>=profile.cheap){
+     const sorted=a=>a.map(q=>q.points).sort((a,b)=>a-b);
+     const total=a=>a.reduce((x,y)=>x+y,0);
+     const f=sorted(free),c=sorted(cheap);
+     const low=f[0]+total(c.slice(0,profile.cheap));
+     const high=f[f.length-1]+total(c.slice(-profile.cheap));
+     const h=profile.paid-1;
+     const filtered=paid.filter(q=>{
+       const rest=sorted(paid.filter(x=>x.id!==q.id));
+       if(rest.length<h)return true;
+       const lo=low+q.points+total(rest.slice(0,h));
+       const hi=high+q.points+total(rest.slice(-h||rest.length).slice(0,h));
+       return lo<=target+tolerance&&hi>=target-tolerance;
+     });
+     if(filtered.length)paidCandidates=filtered;
+   }
+   const groups=new Set(),bigPick=onRota&&big.length?[big[0]]:[];
+   bigPick.forEach(q=>groups.add(q.group));
+   return [...weightedPick(free,1,random,groups),
+           ...weightedPick(cheap,profile.cheap,random,groups),
+           ...bigPick,
+           ...weightedPick(paidCandidates,Math.max(0,profile.paid-bigPick.length),random,groups)];
+ };
+ let chosen=make(),diff=Math.abs(sum(chosen)-target);
+ for(let i=0;i<200&&((day>=cfg.gate&&i<48)||!(diff<=tolerance));i++){
+   const candidate=make();if(candidate.length<5)continue;
+   const d=Math.abs(sum(candidate)-target);if(d<diff){diff=d;chosen=candidate}
+ }
+ const order=["free","tokens","ron","big"];
+ return chosen.sort((a,b)=>order.indexOf(a.cost)-order.indexOf(b.cost)||a.points-b.points);
+}
+function generate(day,wallet){
+ const rotations=rotationSet(wallet,POOL,CFG);
+ let state={ordinary:0,rota:0};
+ // Exact rolling score-balancing pass used by the website's selector.
+ for(let d=SEASON_START;d<day;d++){
+   const isRota=rotations.has(d);
+   const reference=targetBand(POOL,d,isRota);
+   const target=reference-clamp(isRota?state.rota:state.ordinary);
+   const quests=selectDay(d,wallet,POOL,target,isRota,CFG);
+   const delta=sum(quests)-reference;
+   if(isRota)state.rota+=delta;else state.ordinary+=delta;
+ }
+ const isRota=rotations.has(day);
+ const reference=targetBand(POOL,day,isRota);
+ const target=reference-clamp(isRota?state.rota:state.ordinary);
+ return selectDay(day,wallet,POOL,target,isRota,CFG);
+}
+function utcDate(day){return new Date(day*86400000).toISOString().slice(0,10)}
+let lastResults=[];
+const $=id=>document.getElementById(id);
+function run(){
+ const wallet=$("wallet").value.trim();
+ $("error").textContent="";
+ if(!/^0x[a-fA-F0-9]{40}$/.test(wallet)){$("error").textContent="Enter a valid 0x wallet address (40 hexadecimal characters).";return}
+ const allDays=[];
+ for(let day=SEASON_START;day<=SEASON_END;day++){
+   const quests=generate(day,wallet),ids=quests.map(q=>q.id);
+   const adopt=ids.includes("monke.adopt");
+   const spread=ids.includes("social.shout");
+   const diamond=ids.includes("hold.line");
+   allDays.push({day:day-SEASON_START+1,date:utcDate(day),adopt,spread,diamond,match:spread&&!diamond});
+ }
+ lastResults=allDays;
+ const matches=allDays.filter(x=>x.match);
+ $("output").hidden=false;
+ $("count").textContent=matches.length;
+ $("both").textContent=allDays.length;
+ $("next").textContent=matches[0]?.date??"None";
+ $("walletLabel").textContent=wallet;
+ $("rows").innerHTML=allDays.map(x=>`<tr class="${x.adopt?"adopt-row":""}"><td>Day ${x.day}</td><td>${x.date}</td><td>${x.adopt?"✓ Yes":"— No"}</td><td>${x.spread?"✓ Yes":"— No"}</td><td>${x.diamond?"✓ Yes":"— No"}</td></tr>`).join("");
+ $("status").textContent=`Showing all ${allDays.length} Season 4 days. ${matches.length} have Spread the word without Diamond hands.`;
+ $("download").disabled=false;
+}
+$("calculate").addEventListener("click",run);
+$("wallet").addEventListener("keydown",e=>{if(e.key==="Enter")run()});
+$("download").addEventListener("click",()=>{
+ const csv=["Season Day,Date UTC,Adopt a Monke,Spread the word,Diamond hands,Spread without Diamond",...lastResults.map(x=>`Day ${x.day},${x.date},${x.adopt?"Yes":"No"},${x.spread?"Yes":"No"},${x.diamond?"Yes":"No"},${x.match?"Yes":"No"}`)].join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="ronke-s4-spread-the-word-dates.csv";a.click();URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
+</html>
