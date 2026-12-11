@@ -50,12 +50,13 @@ tbody tr.adopt-row td{color:#ffd45a !important;font-weight:800 !important;}
     <div class="card">
       <h2>Spread the word dates — Diamond hands absent</h2>
       <div class="muted" id="walletLabel" style="overflow-wrap:anywhere"></div>
-      <table><thead><tr><th>Season day</th><th>Date (UTC)</th><th>Adopt a Monke</th><th>Spread the word</th><th>Diamond hands</th></tr></thead><tbody id="rows"></tbody></table>
+      <table><thead><tr><th>Season day</th><th>Date (your time zone)</th><th>Adopt a Monke</th><th>Spread the word</th><th>Diamond hands</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
   </section>
   <div class="card">
     <h2>Important accuracy note</h2>
     <p class="note">This is a standalone reconstruction, not an official Ronkeverse tool. It uses the 25-quest pool captured from the live board during this conversation and the site's bundled selection logic. The site can change its pool, weights, rotation settings, or season rules; historical and future results may differ if those inputs change. The calculator does not contact Ronkeverse or fetch live updates.</p>
+    <p class="note" id="timezoneNote">Dates are shown in your browser time zone.</p>
     <p class="note">Season 4 window used: Day 20797 through Day 20826 (UTC day numbers). Results are conditional on the captured pool/configuration.</p>
   </div>
 </main>
@@ -178,7 +179,15 @@ function generate(day,wallet){
  const target=reference-clamp(isRota?state.rota:state.ordinary);
  return selectDay(day,wallet,POOL,target,isRota,CFG);
 }
-function utcDate(day){return new Date(day*86400000).toISOString().slice(0,10)}
+function viewerDate(day){
+ const date=new Date(day*86400000);
+ const parts=new Intl.DateTimeFormat("en-CA",{
+  timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+  year:"numeric",month:"2-digit",day:"2-digit"
+ }).formatToParts(date);
+ const values=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+ return `${values.year}-${values.month}-${values.day}`;
+}
 let lastResults=[];
 const $=id=>document.getElementById(id);
 function run(){
@@ -191,7 +200,7 @@ function run(){
    const adopt=ids.includes("monke.adopt");
    const spread=ids.includes("social.shout");
    const diamond=ids.includes("hold.line");
-   allDays.push({day:day-SEASON_START+1,date:utcDate(day),adopt,spread,diamond,match:spread&&!diamond});
+   allDays.push({day:day-SEASON_START+1,date:viewerDate(day),timestamp:day*86400000,adopt,spread,diamond,match:spread&&!diamond});
  }
  lastResults=allDays;
  const matches=allDays.filter(x=>x.match);
@@ -199,8 +208,9 @@ function run(){
  $("output").hidden=false;
  $("adoptCount").textContent=adoptDates.length;
  $("both").textContent=allDays.length;
- const todayUTC=new Date().toISOString().slice(0,10);
- $("next").textContent=adoptDates.find(x=>x.date>=todayUTC)?.date??"None";
+ const now=Date.now();
+ $("next").textContent=adoptDates.find(x=>x.timestamp>now)?.date??"None";
+ $("timezoneNote").textContent=`Dates shown in your time zone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;
  $("walletLabel").textContent=wallet;
  $("rows").innerHTML=allDays.map(x=>`<tr class="${x.adopt?"adopt-row":""}"><td>Day ${x.day}</td><td>${x.date}</td><td>${x.adopt?"✓ Yes":"— No"}</td><td>${x.spread?"✓ Yes":"— No"}</td><td>${x.diamond?"✓ Yes":"— No"}</td></tr>`).join("");
  $("status").textContent=`Showing all ${allDays.length} Season 4 days. ${adoptDates.length} have Adopt a monke assigned.`;
@@ -209,7 +219,7 @@ function run(){
 $("calculate").addEventListener("click",run);
 $("wallet").addEventListener("keydown",e=>{if(e.key==="Enter")run()});
 $("download").addEventListener("click",()=>{
- const csv=["Season Day,Date UTC,Adopt a Monke,Spread the word,Diamond hands,Spread without Diamond",...lastResults.map(x=>`Day ${x.day},${x.date},${x.adopt?"Yes":"No"},${x.spread?"Yes":"No"},${x.diamond?"Yes":"No"},${x.match?"Yes":"No"}`)].join("\r\n");
+ const csv=["Season Day,Date (viewer time zone),Adopt a Monke,Spread the word,Diamond hands,Spread without Diamond",...lastResults.map(x=>`Day ${x.day},${x.date},${x.adopt?"Yes":"No"},${x.spread?"Yes":"No"},${x.diamond?"Yes":"No"},${x.match?"Yes":"No"}`)].join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="ronke-s4-spread-the-word-dates.csv";a.click();URL.revokeObjectURL(a.href);
 });
 </script>
