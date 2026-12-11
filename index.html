@@ -12,7 +12,7 @@ h1{font-size:clamp(24px,4vw,34px);margin:0 0 5px}h2{font-size:18px;margin:0 0 14
 input{width:100%;padding:13px 14px;border-radius:9px;border:1px solid var(--line);background:#0e131b;color:white;font:inherit}
 button{background:var(--gold);color:#171717;border:0;border-radius:9px;padding:12px 17px;font-weight:750;font:inherit;cursor:pointer}
 button.secondary{background:#303b4c;color:#fff}button:disabled{opacity:.55;cursor:wait}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#111925;border:1px solid var(--line);border-radius:10px;padding:13px}.stat strong{display:block;font-size:25px;color:var(--gold)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:#111925;border:1px solid var(--line);border-radius:10px;padding:13px}.stat strong{display:block;font-size:25px;color:var(--gold)}
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--gold);font-size:13px}
 .tag{display:inline-block;border:1px solid #45604e;color:var(--green);border-radius:30px;padding:2px 9px;font-size:12px}
 #error{color:#ff9b9b;white-space:pre-wrap}.note{font-size:13px;color:var(--muted)}
@@ -28,23 +28,23 @@ tbody tr.adopt-row td{color:#ffd45a !important;font-weight:800 !important;}
   <div class="card">
     <div class="tag">STANDALONE · NO RONKEVERSE TAB REQUIRED</div>
     <h1>🐵 Season 4 Quest Date Predictor</h1>
-    <div class="muted">Enter a wallet address to find every date when Spread the word is assigned and Diamond hands is not.</div>
+    <div class="muted">Enter a wallet address to find every date when Adopt a monke is assigned.</div>
     <label for="wallet">Ronin / EVM wallet address</label>
     <input id="wallet" spellcheck="false" autocomplete="off" placeholder="0x… (40 hexadecimal characters)">
     <div class="actions">
       <button id="calculate">Predict dates</button>
       <button id="download" class="secondary" disabled>Export CSV</button>
     </div>
-    <p id="status" class="note">Uses the captured Season 4 quest pool and deterministic selection algorithm to find Spread the word dates where Diamond hands is absent.</p>
+    <p id="status" class="note">Enter a wallet address to find every date when Adopt a monke is assigned.</p>
     <p id="error"></p>
   </div>
   <section id="output" hidden>
     <div class="card">
       <h2>Prediction summary</h2>
       <div class="stats">
-        <div class="stat"><strong id="count">0</strong><span>Spread the word, no Diamond hands</span></div>
+        <div class="stat"><strong id="adoptCount">0</strong><span>Adopt a monke quests</span></div>
         <div class="stat"><strong id="both">0</strong><span>Total season days shown</span></div>
-        <div class="stat"><strong id="next">—</strong><span>Next predicted date</span></div>
+        <div class="stat"><strong id="next">—</strong><span>Next predicted Adopt a monke date</span></div>
       </div>
     </div>
     <div class="card">
@@ -195,13 +195,14 @@ function run(){
  }
  lastResults=allDays;
  const matches=allDays.filter(x=>x.match);
+ const adoptDates=allDays.filter(x=>x.adopt);
  $("output").hidden=false;
- $("count").textContent=matches.length;
+ $("adoptCount").textContent=adoptDates.length;
  $("both").textContent=allDays.length;
- $("next").textContent=matches[0]?.date??"None";
+ $("next").textContent=adoptDates[0]?.date??"None";
  $("walletLabel").textContent=wallet;
  $("rows").innerHTML=allDays.map(x=>`<tr class="${x.adopt?"adopt-row":""}"><td>Day ${x.day}</td><td>${x.date}</td><td>${x.adopt?"✓ Yes":"— No"}</td><td>${x.spread?"✓ Yes":"— No"}</td><td>${x.diamond?"✓ Yes":"— No"}</td></tr>`).join("");
- $("status").textContent=`Showing all ${allDays.length} Season 4 days. ${matches.length} have Spread the word without Diamond hands.`;
+ $("status").textContent=`Showing all ${allDays.length} Season 4 days. ${adoptDates.length} have Adopt a monke assigned.`;
  $("download").disabled=false;
 }
 $("calculate").addEventListener("click",run);
