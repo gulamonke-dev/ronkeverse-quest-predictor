@@ -199,7 +199,8 @@ function run(){
  $("output").hidden=false;
  $("adoptCount").textContent=adoptDates.length;
  $("both").textContent=allDays.length;
- $("next").textContent=adoptDates[0]?.date??"None";
+ const todayUTC=new Date().toISOString().slice(0,10);
+ $("next").textContent=adoptDates.find(x=>x.date>=todayUTC)?.date??"None";
  $("walletLabel").textContent=wallet;
  $("rows").innerHTML=allDays.map(x=>`<tr class="${x.adopt?"adopt-row":""}"><td>Day ${x.day}</td><td>${x.date}</td><td>${x.adopt?"✓ Yes":"— No"}</td><td>${x.spread?"✓ Yes":"— No"}</td><td>${x.diamond?"✓ Yes":"— No"}</td></tr>`).join("");
  $("status").textContent=`Showing all ${allDays.length} Season 4 days. ${adoptDates.length} have Adopt a monke assigned.`;
